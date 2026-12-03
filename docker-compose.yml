@@ -1,5 +1,6 @@
 services:
   app:
+    profiles: ["app"]
     build:
       context: .
       dockerfile: Dockerfile
@@ -9,18 +10,24 @@ services:
       APP_ENV: ${APP_ENV:-development}
       APP_PORT: ${APP_PORT:-3000}
       TZ: Asia/Jakarta
-      DB_HOST: postgres
+      DB_HOST: localhost
       DB_PORT: 5432
       DB_USER: ${DB_USER:-postgres}
       DB_PASSWORD: ${DB_PASSWORD:-postgres}
       DB_NAME: ${DB_NAME:-backend-go_db}
       DB_SSLMODE: ${DB_SSLMODE:-disable}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+      REDIS_DB: ${REDIS_DB:-0}
     env_file:
       - .env
     ports:
       - "${APP_PORT:-3000}:3000"
     depends_on:
       postgres:
+        condition: service_healthy
+      redis:
         condition: service_healthy
 
   postgres:
@@ -47,5 +54,23 @@ services:
       timeout: 5s
       retries: 10
 
+  redis:
+    image: docker.io/redis:8-alpine
+    container_name: backend-go-redis
+    restart: unless-stopped
+    environment:
+      TZ: Asia/Jakarta
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    volumes:
+      - redis_data:/data
+    command: ["redis-server", "--appendonly", "yes"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
 volumes:
   postgres_data:
+  redis_data:
