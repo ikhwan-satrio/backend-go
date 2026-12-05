@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	{{ if isRunningHot }}
+	<link rel="icon" type="image/svg+xml" href="{{ asset "favicon.svg" }}">
+	{{ else }}
+	<link rel="icon" type="image/svg+xml" href="/build/favicon.svg">
+	{{ end }}
+	{{ if .ssr }}
+	{{ raw .ssr.Head }}
+	{{ else }}
+	<title>Inertia Go App</title>
+	{{ end }}
+	{{ range (preload "resources/js/app.tsx") }}
+	<link rel="modulepreload" href="{{ . }}">
+	{{ end }}
+	{{ range (css "resources/js/app.tsx") }}
+	<link rel="stylesheet" href="{{ . }}">
+	{{ end }}
+	{{ if isRunningHot }}
+	<script type="module">
+		import RefreshRuntime from "{{ asset "@react-refresh" }}"
+		RefreshRuntime.injectIntoGlobalHook(window)
+		window.$RefreshReg$ = () => {}
+		window.$RefreshSig$ = () => (type) => type
+		window.__vite_plugin_react_preamble_installed__ = true
+	</script>
+	<script type="module" src="{{ asset "@vite/client" }}"></script>
+	{{ end }}
+</head>
+<body>
+	{{ if not .ssr }}
+	<script data-page="app" type="application/json">{{ marshal .page }}</script>
+	<div id="app"></div>
+	{{ else }}
+	{{ raw .ssr.Body }}
+	{{ end }}
+	<script type="module" src="{{ asset "resources/js/app.tsx" }}"></script>
+</body>
+</html>

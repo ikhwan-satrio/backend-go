@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"context"
 	"fmt"
 	"io/fs"
 	"os"
@@ -13,7 +14,7 @@ import (
 	"github.com/fsnotify/fsnotify"
 )
 
-func runWithWatch(rootDir string, childArgs []string) error {
+func runWithWatch(ctx context.Context, rootDir string, childArgs []string) error {
 	watcher, err := fsnotify.NewWatcher()
 	if err != nil {
 		return err
@@ -79,10 +80,34 @@ func runWithWatch(rootDir string, childArgs []string) error {
 		fmt.Printf("[watch] started: %s %s\n", filepath.Base(binPath), strings.Join(childArgs, " "))
 	}
 
+	stopChild := func() {
+		mu.Lock()
+		defer mu.Unlock()
+
+		if proc != nil && proc.Process != nil {
+			_ = proc.Process.Kill()
+			_ = proc.Wait()
+			proc = nil
+		}
+	}
+
+	defer func() {
+		mu.Lock()
+		if debTimer != nil {
+			debTimer.Stop()
+		}
+		mu.Unlock()
+
+		stopChild()
+		_ = os.Remove(binPath)
+	}()
+
 	startChild()
 
 	for {
 		select {
+		case <-ctx.Done():
+			return nil
 		case event, ok := <-watcher.Events:
 			if !ok {
 				return nil
@@ -94,6 +119,7 @@ func runWithWatch(rootDir string, childArgs []string) error {
 			}
 			if !(strings.HasSuffix(event.Name, ".go") ||
 				strings.HasSuffix(event.Name, ".sql") ||
+				strings.HasSuffix(event.Name, ".html") ||
 				strings.HasSuffix(event.Name, ".env")) {
 				continue
 			}
@@ -109,16 +135,6 @@ func runWithWatch(rootDir string, childArgs []string) error {
 			debTimer = time.AfterFunc(200*time.Millisecond, func() {
 				fmt.Printf("[watch] change detected (%s), restarting...\n", name)
 				startChild()
-
-				defer func() {
-					mu.Lock()
-					if proc != nil && proc.Process != nil {
-						_ = proc.Process.Kill()
-						_ = proc.Wait()
-					}
-					mu.Unlock()
-					_ = os.Remove(binPath)
-				}()
 			})
 			mu.Unlock()
 

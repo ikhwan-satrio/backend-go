@@ -19,7 +19,11 @@ type AppConfig struct {
 	PasswordCost       int
 	SessionDuration    time.Duration
 	IsHTTPS            bool
+	AppURL             string
+	AssetVersion       string
 	FrontendURL        string
+	SSREnabled         bool
+	SSRURL             string
 	GitHubClientID     string
 	GitHubClientSecret string
 	GitHubRedirectURL  string
@@ -70,7 +74,11 @@ func UseApp() AppConfig {
 		PasswordCost:       passwordCost,
 		SessionDuration:    sessionDuration,
 		IsHTTPS:            getEnvBool("IS_HTTPS", false),
+		AppURL:             getEnv("APP_URL", "http://localhost:3000"),
+		AssetVersion:       getEnv("ASSET_VERSION", "1"),
 		FrontendURL:        getEnv("FRONTEND_URL", ""),
+		SSREnabled:         getEnvBool("SSR_ENABLED", false),
+		SSRURL:             getEnv("SSR_URL", "http://127.0.0.1:13714/render"),
 		GitHubClientID:     getEnv("GITHUB_CLIENT_ID", ""),
 		GitHubClientSecret: getEnv("GITHUB_CLIENT_SECRET", ""),
 		GitHubRedirectURL:  getEnv("GITHUB_REDIRECT_URL", ""),

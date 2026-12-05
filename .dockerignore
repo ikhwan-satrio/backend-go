@@ -1,0 +1,12 @@
+.git
+.gitignore
+.jj
+.env
+node_modules
+static/build
+static/ssr
+static/hot
+bin
+tmp
+target
+.DS_Store

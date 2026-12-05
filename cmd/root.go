@@ -56,7 +56,7 @@ func init() {
 			return nil
 		}
 		cleanArgs := []string{"serve"}
-		return runWithWatch(".", cleanArgs)
+		return runWithWatch(cmd.Context(), ".", cleanArgs)
 	}
 
 	rootCmd.AddCommand(serveCmd)

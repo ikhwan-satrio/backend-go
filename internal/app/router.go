@@ -9,6 +9,16 @@ import (
 	"github.com/go-chi/chi/v5"
 )
 
+func (a *AppBootstrap) CreateWebRouter() chi.Router {
+	r := chi.NewRouter()
+	r.Use(a.inertia.Middleware)
+
+	pages := &controller.PageController{Inertia: a.inertia}
+	r.Get("/", pages.Home)
+
+	return r
+}
+
 func (a *AppBootstrap) CreateRouter() chi.Router {
 	r := a.router
 	cfg := a.cfg

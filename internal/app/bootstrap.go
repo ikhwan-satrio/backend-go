@@ -3,6 +3,7 @@ package app
 import (
 	"backend-go/internal/app/database"
 	"backend-go/internal/config"
+	"backend-go/templates"
 	"log"
 	"net/http"
 	"strings"
@@ -10,13 +11,16 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
+	inertia "github.com/petaki/inertia-go"
+	vite "github.com/petaki/support-go/vite"
 	"gorm.io/gorm"
 )
 
 type AppBootstrap struct {
-	router chi.Router
-	cfg    config.AppConfig
-	db     *gorm.DB
+	router  chi.Router
+	cfg     config.AppConfig
+	db      *gorm.DB
+	inertia *inertia.Inertia
 }
 
 func NewAppBootstrap() *AppBootstrap {
@@ -27,10 +31,28 @@ func NewAppBootstrap() *AppBootstrap {
 		log.Fatalf("failed to connect to database: %v", err)
 	}
 
+	viteManager := vite.New("static", "build")
+
+	version := cfg.AssetVersion
+	if hash, err := viteManager.ManifestHash(); err == nil && hash != "" {
+		version = hash
+	}
+
+	inertiaManager := inertia.New(cfg.AppURL, templates.Root, version, templates.FS)
+
+	for name, helper := range viteManager.Helpers() {
+		inertiaManager.ShareFunc(name, helper)
+	}
+
+	if cfg.SSREnabled {
+		inertiaManager.EnableSsr(cfg.SSRURL)
+	}
+
 	return &AppBootstrap{
-		router: chi.NewRouter(),
-		cfg:    cfg,
-		db:     db,
+		router:  chi.NewRouter(),
+		cfg:     cfg,
+		db:      db,
+		inertia: inertiaManager,
 	}
 }
 
@@ -44,6 +66,14 @@ func (a *AppBootstrap) Run() {
 	c.Get("/health", func(w http.ResponseWriter, r *http.Request) {
 		w.Write([]byte("good"))
 	})
+
+	c.Get("/favicon.ico", func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "/build/favicon.svg", http.StatusMovedPermanently)
+	})
+
+	c.Handle("/build/*", http.StripPrefix("/build/", http.FileServer(http.Dir("static/build"))))
+
+	c.Mount("/", a.CreateWebRouter())
 
 	addr := a.cfg.Port
 	if addr != "" && !strings.Contains(addr, ":") {
