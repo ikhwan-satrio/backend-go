@@ -20,8 +20,9 @@ bun install            # or: ./backend-go frontend install
 
 | Command | Description |
 | --- | --- |
-| `./backend-go serve` | Start the HTTP server |
+| `./backend-go serve` | Start the HTTP server using the built frontend assets |
 | `./backend-go serve --watch` (`-w`) | Rebuild/restart the server on Go changes |
+| `./backend-go serve --dev` | Serve assets from the Vite dev server |
 | `./backend-go dev` | Run the frontend dev server and backend watch server together |
 | `./backend-go dev --backend-only` | Only run the backend watch server |
 | `./backend-go dev --frontend-only` | Only run the Vite dev server |
@@ -34,9 +35,13 @@ bun install            # or: ./backend-go frontend install
 | `./backend-go build -o ./target/backend-go` | Custom binary output path |
 | `./backend-go migrate` | Run GORM migrations |
 
-During development, run `./backend-go dev`. Vite writes `static/hot`, so the Go
-server serves assets directly from the Vite dev server (with HMR). The frontend
-runs on port `5173` and the backend on `APP_PORT` (default `3000`).
+`serve` always uses the built bundle in `static/build`; any stale `static/hot`
+file is removed on startup and the server exits early if the build is missing.
+Run `./backend-go build` (or `bun run build`) before `serve`.
+
+During development, run `./backend-go dev`. It starts Vite and the backend with
+`serve --dev`, so assets are loaded from the Vite dev server (with HMR). The
+frontend runs on port `5173` and the backend on `APP_PORT` (default `3000`).
 
 ## Build and run
 
@@ -74,6 +79,9 @@ Go server renders pages through the Node/Bun SSR server and hydrates them in the
 browser. If the SSR server is unreachable, rendering fails; start it before the
 Go server.
 
+For a single container, set `SSR_EMBEDDED=true`: the Docker entrypoint starts
+the SSR server, waits until it is ready, then starts the Go server.
+
 ## Docker
 
 ```sh
@@ -81,14 +89,37 @@ cp .env.example .env
 docker compose up -d --build
 ```
 
-The image builds the frontend with Bun and includes the client + SSR bundles.
-To enable SSR inside the container, start the render server alongside the Go
-process and set `SSR_ENABLED=true`:
+The multi-stage image builds the frontend with Bun and includes the client + SSR
+bundles. Compose runs four services:
 
-```sh
-docker exec -d backend-go-app bun static/ssr/ssr.js
-docker compose up -d --force-recreate
-```
+- `app`: Go server on `http://localhost:3000`, built assets, migrations on boot.
+- `ssr`: Bun SSR render server, reachable internally at `http://ssr:13714/render`.
+- `postgres` and `redis`.
+
+`SSR_ENABLED=true` and `SSR_URL=http://ssr:13714/render` are set for the app in
+`docker-compose.yml`, so SSR is enabled by default.
+
+## Deploy to Render
+
+The included `render.yaml` provisions a free Docker web service and a free
+Postgres database in Singapore.
+
+1. Push the repository to GitHub/GitLab.
+2. In the Render Dashboard, choose **New → Blueprint** and select the repo.
+3. Fill `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, and `GITHUB_REDIRECT_URL`
+   when prompted. Use `https://<service>.onrender.com/api/auth/oauth/github/callback`.
+4. Deploy.
+
+Render notes:
+
+- `PORT` and `RENDER_EXTERNAL_URL` are detected automatically; no `.env` file is
+  needed.
+- `SSR_EMBEDDED=true` runs the SSR server inside the Docker web service, which is
+  free-plan friendly (no separate private service).
+- `RUN_MIGRATIONS=true` runs migrations on container start because
+  `preDeployCommand` requires a paid plan.
+- The database connection uses `DB_SSLMODE=require` and `fromDatabase` values.
+- Free web services sleep after inactivity; free Postgres expires after 30 days.
 
 ## Environment variables
 
@@ -109,4 +140,6 @@ templates/            embedded Inertia root template
 static/build/         built client assets (generated)
 static/ssr/           built SSR bundle (generated)
 vite.config.ts        Vite client + SSR configuration
+docker-entrypoint.sh  Runs migrations and optional embedded SSR before the app
+render.yaml           Render Blueprint (Docker web service + Postgres)
 ```

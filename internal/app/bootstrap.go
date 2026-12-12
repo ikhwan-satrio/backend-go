@@ -6,6 +6,7 @@ import (
 	"backend-go/templates"
 	"log"
 	"net/http"
+	"os"
 	"strings"
 	"time"
 
@@ -23,7 +24,7 @@ type AppBootstrap struct {
 	inertia *inertia.Inertia
 }
 
-func NewAppBootstrap() *AppBootstrap {
+func NewAppBootstrap(dev bool) *AppBootstrap {
 	cfg := config.UseApp()
 
 	db, err := database.InitDB(cfg)
@@ -33,8 +34,18 @@ func NewAppBootstrap() *AppBootstrap {
 
 	viteManager := vite.New("static", "build")
 
+	if !dev {
+		if err := os.Remove("static/hot"); err == nil {
+			log.Println("Vite hot file removed; serving built frontend assets")
+		}
+	}
+
 	version := cfg.AssetVersion
-	if hash, err := viteManager.ManifestHash(); err == nil && hash != "" {
+	if hash, err := viteManager.ManifestHash(); err != nil {
+		if !dev {
+			log.Fatalf("frontend build not found: %v (run `bun run build`)", err)
+		}
+	} else if hash != "" {
 		version = hash
 	}
 

@@ -22,7 +22,7 @@ var serveCmd = &cobra.Command{
 		if watchMode {
 			return nil
 		}
-		bootstrap := app.NewAppBootstrap()
+		bootstrap := app.NewAppBootstrap(serveDev)
 		bootstrap.Run()
 		return nil
 	},
@@ -46,16 +46,23 @@ var migrateCmd = &cobra.Command{
 	},
 }
 
-var watchMode bool
+var (
+	watchMode bool
+	serveDev  bool
+)
 
 func init() {
 	serveCmd.Flags().BoolVarP(&watchMode, "watch", "w", false, "Watch file changes and restart server")
+	serveCmd.Flags().BoolVar(&serveDev, "dev", false, "Serve assets from the Vite dev server instead of the built bundle")
 
 	serveCmd.PreRunE = func(cmd *cobra.Command, args []string) error {
 		if !watchMode {
 			return nil
 		}
 		cleanArgs := []string{"serve"}
+		if serveDev {
+			cleanArgs = append(cleanArgs, "--dev")
+		}
 		return runWithWatch(cmd.Context(), ".", cleanArgs)
 	}
 

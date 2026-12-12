@@ -47,9 +47,17 @@ func UseApp() AppConfig {
 		dbHost, dbUser, dbPassword, dbName, dbPort, dbSSLMode,
 	)
 
-	port := getEnv("APP_PORT", ":3000")
+	port := getEnv("APP_PORT", "")
+	if port == "" {
+		port = getEnv("PORT", "3000")
+	}
 	if port != "" && port[0] != ':' {
 		port = ":" + port
+	}
+
+	appURL := getEnv("APP_URL", "")
+	if appURL == "" {
+		appURL = getEnv("RENDER_EXTERNAL_URL", "http://localhost:3000")
 	}
 
 	passwordCost := bcrypt.DefaultCost
@@ -74,7 +82,7 @@ func UseApp() AppConfig {
 		PasswordCost:       passwordCost,
 		SessionDuration:    sessionDuration,
 		IsHTTPS:            getEnvBool("IS_HTTPS", false),
-		AppURL:             getEnv("APP_URL", "http://localhost:3000"),
+		AppURL:             appURL,
 		AssetVersion:       getEnv("ASSET_VERSION", "1"),
 		FrontendURL:        getEnv("FRONTEND_URL", ""),
 		SSREnabled:         getEnvBool("SSR_ENABLED", false),

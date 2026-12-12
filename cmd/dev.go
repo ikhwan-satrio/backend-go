@@ -56,7 +56,7 @@ var devCmd = &cobra.Command{
 		backendErr := make(chan error, 1)
 
 		go func() {
-			backendErr <- runWithWatch(ctx, ".", []string{"serve"})
+			backendErr <- runWithWatch(ctx, ".", []string{"serve", "--dev"})
 		}()
 
 		select {

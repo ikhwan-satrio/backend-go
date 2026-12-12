@@ -11,9 +11,11 @@ type PageController struct {
 }
 
 func (c *PageController) Home(w http.ResponseWriter, r *http.Request) {
-	if err := c.Inertia.Render(w, r, "Home", map[string]any{
+	err := c.Inertia.Render(w, r, "Home", map[string]any{
 		"message": "Hello from Inertia + Go!",
-	}); err != nil {
+	})
+
+	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 	}
 }

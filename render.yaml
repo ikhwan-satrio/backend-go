@@ -1,0 +1,61 @@
+services:
+  - type: web
+    name: backend-go
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: IS_HTTPS
+        value: "true"
+      - key: RUN_MIGRATIONS
+        value: "true"
+      - key: SSR_ENABLED
+        value: "true"
+      - key: SSR_EMBEDDED
+        value: "true"
+      - key: SSR_URL
+        value: http://127.0.0.1:13714/render
+      - key: DB_HOST
+        fromDatabase:
+          name: backend-go-db
+          property: host
+      - key: DB_PORT
+        fromDatabase:
+          name: backend-go-db
+          property: port
+      - key: DB_USER
+        fromDatabase:
+          name: backend-go-db
+          property: user
+      - key: DB_PASSWORD
+        fromDatabase:
+          name: backend-go-db
+          property: password
+      - key: DB_NAME
+        fromDatabase:
+          name: backend-go-db
+          property: database
+      - key: DB_SSLMODE
+        value: require
+      - key: SESSION_COOKIE_NAME
+        value: session_id
+      - key: SESSION_DURATION
+        value: 24h
+      - key: PASSWORD_COST
+        value: "10"
+      - key: GITHUB_CLIENT_ID
+        sync: false
+      - key: GITHUB_CLIENT_SECRET
+        sync: false
+      - key: GITHUB_REDIRECT_URL
+        sync: false
+
+databases:
+  - name: backend-go-db
+    plan: free
+    region: singapore
+    postgresMajorVersion: "17"

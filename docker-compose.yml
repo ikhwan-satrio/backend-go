@@ -1,16 +1,16 @@
 services:
   app:
-    profiles: ["app"]
     build:
       context: .
       dockerfile: Dockerfile
+    image: backend-go:local
     container_name: backend-go-app
     restart: unless-stopped
     environment:
       APP_ENV: ${APP_ENV:-development}
-      APP_PORT: ${APP_PORT:-3000}
+      APP_PORT: 3000
       TZ: Asia/Jakarta
-      DB_HOST: localhost
+      DB_HOST: postgres
       DB_PORT: 5432
       DB_USER: ${DB_USER:-postgres}
       DB_PASSWORD: ${DB_PASSWORD:-postgres}
@@ -20,6 +20,9 @@ services:
       REDIS_PORT: 6379
       REDIS_PASSWORD: ${REDIS_PASSWORD:-}
       REDIS_DB: ${REDIS_DB:-0}
+      RUN_MIGRATIONS: "true"
+      SSR_ENABLED: "true"
+      SSR_URL: http://ssr:13714/render
     env_file:
       - .env
     ports:
@@ -29,6 +32,18 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+      ssr:
+        condition: service_started
+
+  ssr:
+    image: backend-go:local
+    container_name: backend-go-ssr
+    restart: unless-stopped
+    command: ["bun", "static/ssr/ssr.js"]
+    environment:
+      TZ: Asia/Jakarta
+    expose:
+      - "13714"
 
   postgres:
     image: postgres:17-alpine
