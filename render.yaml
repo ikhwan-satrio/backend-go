@@ -11,6 +11,8 @@ services:
         value: production
       - key: IS_HTTPS
         value: "true"
+      - key: REDIS_ENABLED
+        value: "false"
       - key: RUN_MIGRATIONS
         value: "true"
       - key: SSR_ENABLED

@@ -2,8 +2,10 @@ package app
 
 import (
 	"backend-go/internal/app/database"
+	rediscache "backend-go/internal/app/redis"
 	"backend-go/internal/config"
 	"backend-go/templates"
+	"context"
 	"log"
 	"net/http"
 	"os"
@@ -14,6 +16,7 @@ import (
 	"github.com/go-chi/chi/v5/middleware"
 	inertia "github.com/petaki/inertia-go"
 	vite "github.com/petaki/support-go/vite"
+	goredis "github.com/redis/go-redis/v9"
 	"gorm.io/gorm"
 )
 
@@ -21,6 +24,7 @@ type AppBootstrap struct {
 	router  chi.Router
 	cfg     config.AppConfig
 	db      *gorm.DB
+	redis   *goredis.Client
 	inertia *inertia.Inertia
 }
 
@@ -31,6 +35,9 @@ func NewAppBootstrap(dev bool) *AppBootstrap {
 	if err != nil {
 		log.Fatalf("failed to connect to database: %v", err)
 	}
+	log.Printf("Using database driver: %s", cfg.DBDriver)
+
+	redisClient := initRedis(cfg)
 
 	viteManager := vite.New("static", "build")
 
@@ -63,8 +70,32 @@ func NewAppBootstrap(dev bool) *AppBootstrap {
 		router:  chi.NewRouter(),
 		cfg:     cfg,
 		db:      db,
+		redis:   redisClient,
 		inertia: inertiaManager,
 	}
+}
+
+func (a *AppBootstrap) Redis() *goredis.Client {
+	return a.redis
+}
+
+func initRedis(cfg config.AppConfig) *goredis.Client {
+	if !cfg.RedisEnabled {
+		log.Println("Redis disabled")
+		return nil
+	}
+
+	client := rediscache.NewRedisClient()
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+
+	if err := client.Ping(ctx).Err(); err != nil {
+		log.Printf("Redis enabled but unavailable at %s: %v", client.Options().Addr, err)
+		return client
+	}
+
+	log.Printf("Redis connected at %s", client.Options().Addr)
+	return client
 }
 
 func (a *AppBootstrap) Run() {

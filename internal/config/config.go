@@ -5,6 +5,7 @@ import (
 	"log"
 	"os"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/joho/godotenv"
@@ -12,7 +13,10 @@ import (
 )
 
 type AppConfig struct {
+	DBDriver           string
 	DBUrl              string
+	TursoURL           string
+	TursoToken         string
 	DBPassword         string
 	Port               string
 	SessionCookieName  string
@@ -22,6 +26,7 @@ type AppConfig struct {
 	AppURL             string
 	AssetVersion       string
 	FrontendURL        string
+	RedisEnabled       bool
 	SSREnabled         bool
 	SSRURL             string
 	GitHubClientID     string
@@ -75,7 +80,10 @@ func UseApp() AppConfig {
 	}
 
 	return AppConfig{
+		DBDriver:           strings.ToLower(strings.TrimSpace(getEnv("DB_DRIVER", "postgres"))),
 		DBUrl:              dbURL,
+		TursoURL:           getEnv("TURSO_DATABASE_URL", ""),
+		TursoToken:         getEnv("TURSO_AUTH_TOKEN", ""),
 		DBPassword:         dbPassword,
 		Port:               port,
 		SessionCookieName:  getEnv("SESSION_COOKIE_NAME", "session_id"),
@@ -85,6 +93,7 @@ func UseApp() AppConfig {
 		AppURL:             appURL,
 		AssetVersion:       getEnv("ASSET_VERSION", "1"),
 		FrontendURL:        getEnv("FRONTEND_URL", ""),
+		RedisEnabled:       getEnvBool("REDIS_ENABLED", false),
 		SSREnabled:         getEnvBool("SSR_ENABLED", false),
 		SSRURL:             getEnv("SSR_URL", "http://127.0.0.1:13714/render"),
 		GitHubClientID:     getEnv("GITHUB_CLIENT_ID", ""),
