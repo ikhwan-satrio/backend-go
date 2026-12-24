@@ -22,8 +22,6 @@ services:
       REDIS_PASSWORD: ${REDIS_PASSWORD:-}
       REDIS_DB: ${REDIS_DB:-0}
       RUN_MIGRATIONS: "true"
-      SSR_ENABLED: "true"
-      SSR_URL: http://ssr:13714/render
     env_file:
       - .env
     ports:
@@ -31,18 +29,6 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-      ssr:
-        condition: service_started
-
-  ssr:
-    image: backend-go:local
-    container_name: backend-go-ssr
-    restart: unless-stopped
-    command: ["bun", "static/ssr/ssr.js"]
-    environment:
-      TZ: Asia/Jakarta
-    expose:
-      - "13714"
 
   postgres:
     image: postgres:17-alpine

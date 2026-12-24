@@ -23,12 +23,8 @@ type AppConfig struct {
 	PasswordCost       int
 	SessionDuration    time.Duration
 	IsHTTPS            bool
-	AppURL             string
-	AssetVersion       string
 	FrontendURL        string
 	RedisEnabled       bool
-	SSREnabled         bool
-	SSRURL             string
 	GitHubClientID     string
 	GitHubClientSecret string
 	GitHubRedirectURL  string
@@ -60,11 +56,6 @@ func UseApp() AppConfig {
 		port = ":" + port
 	}
 
-	appURL := getEnv("APP_URL", "")
-	if appURL == "" {
-		appURL = getEnv("RENDER_EXTERNAL_URL", "http://localhost:3000")
-	}
-
 	passwordCost := bcrypt.DefaultCost
 	if rawCost := os.Getenv("PASSWORD_COST"); rawCost != "" {
 		if parsed, err := strconv.Atoi(rawCost); err == nil && parsed >= bcrypt.MinCost && parsed <= bcrypt.MaxCost {
@@ -90,12 +81,8 @@ func UseApp() AppConfig {
 		PasswordCost:       passwordCost,
 		SessionDuration:    sessionDuration,
 		IsHTTPS:            getEnvBool("IS_HTTPS", false),
-		AppURL:             appURL,
-		AssetVersion:       getEnv("ASSET_VERSION", "1"),
 		FrontendURL:        getEnv("FRONTEND_URL", ""),
 		RedisEnabled:       getEnvBool("REDIS_ENABLED", false),
-		SSREnabled:         getEnvBool("SSR_ENABLED", false),
-		SSRURL:             getEnv("SSR_URL", "http://127.0.0.1:13714/render"),
 		GitHubClientID:     getEnv("GITHUB_CLIENT_ID", ""),
 		GitHubClientSecret: getEnv("GITHUB_CLIENT_SECRET", ""),
 		GitHubRedirectURL:  getEnv("GITHUB_REDIRECT_URL", ""),

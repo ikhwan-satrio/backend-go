@@ -27,7 +27,7 @@ func runWithWatch(ctx context.Context, rootDir string, childArgs []string) error
 		}
 		if d.IsDir() {
 			name := d.Name()
-			if path != rootDir && (strings.HasPrefix(name, ".") || name == "vendor" || name == "tmp" || name == "node_modules") {
+			if path != rootDir && (strings.HasPrefix(name, ".") || name == "vendor" || name == "tmp") {
 				return filepath.SkipDir
 			}
 			return watcher.Add(path)
@@ -119,7 +119,6 @@ func runWithWatch(ctx context.Context, rootDir string, childArgs []string) error
 			}
 			if !(strings.HasSuffix(event.Name, ".go") ||
 				strings.HasSuffix(event.Name, ".sql") ||
-				strings.HasSuffix(event.Name, ".html") ||
 				strings.HasSuffix(event.Name, ".env")) {
 				continue
 			}

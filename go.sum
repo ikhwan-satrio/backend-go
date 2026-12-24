@@ -34,10 +34,6 @@ github.com/klauspost/cpuid/v2 v2.4.0 h1:S6Hrbc7+ywsr0r+RLapfGBHfyefhCTwEh3A0tV91
 github.com/klauspost/cpuid/v2 v2.4.0/go.mod h1:19jmZ9mjzoF//ddRSUsv0zfBTJWh3QJh9FNxZTMrGxU=
 github.com/mattn/go-sqlite3 v1.14.53 h1:mnTM0owzUMrKuLo+0w51NUiB0ir2Fo7kFXlPt/l3BGs=
 github.com/mattn/go-sqlite3 v1.14.53/go.mod h1:6JTjA44L93a0QCyJef5YvlPoKXntQPjzWv5gtm9sB6w=
-github.com/petaki/inertia-go v1.18.0 h1:+tCCjPb0pnzBdB0Q4dXyfZY2P37CMOfd2Z6Oi1mOgdI=
-github.com/petaki/inertia-go v1.18.0/go.mod h1:q2lyUH9874rvg+K/TptF3CxIA3ZY0i/ENn6jw/oKurU=
-github.com/petaki/support-go v1.16.0 h1:uQkxPPTmuSfmgRNHJl1dlZH0P4MTXKJJR1UNavyJ19A=
-github.com/petaki/support-go v1.16.0/go.mod h1:Ma8hYHow69ExMnk2tom7DDZSajs73SwtFH6x169ZjXw=
 github.com/pmezard/go-difflib v1.0.0/go.mod h1:iKH77koFhYxTK1pcRnkKkqfTogsbg7gZNVY4sRDYZ/4=
 github.com/redis/go-redis/v9 v9.24.1 h1:WZ9a1QO2mkLFLYyQ1IPFvS4xBuCuZy9eXtIxppdj/Z0=
 github.com/redis/go-redis/v9 v9.24.1/go.mod h1:ted97kpLnB4S2KJkTkw+7GzRjgkFnU909IIrksu+ut4=

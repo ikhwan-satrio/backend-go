@@ -4,31 +4,25 @@ import (
 	"backend-go/internal/app/database"
 	rediscache "backend-go/internal/app/redis"
 	"backend-go/internal/config"
-	"backend-go/templates"
 	"context"
 	"log"
 	"net/http"
-	"os"
 	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
-	inertia "github.com/petaki/inertia-go"
-	vite "github.com/petaki/support-go/vite"
 	goredis "github.com/redis/go-redis/v9"
 	"gorm.io/gorm"
 )
 
 type AppBootstrap struct {
-	router  chi.Router
-	cfg     config.AppConfig
-	db      *gorm.DB
-	redis   *goredis.Client
-	inertia *inertia.Inertia
+	cfg   config.AppConfig
+	db    *gorm.DB
+	redis *goredis.Client
 }
 
-func NewAppBootstrap(dev bool) *AppBootstrap {
+func NewAppBootstrap() *AppBootstrap {
 	cfg := config.UseApp()
 
 	db, err := database.InitDB(cfg)
@@ -39,39 +33,10 @@ func NewAppBootstrap(dev bool) *AppBootstrap {
 
 	redisClient := initRedis(cfg)
 
-	viteManager := vite.New("static", "build")
-
-	if !dev {
-		if err := os.Remove("static/hot"); err == nil {
-			log.Println("Vite hot file removed; serving built frontend assets")
-		}
-	}
-
-	version := cfg.AssetVersion
-	if hash, err := viteManager.ManifestHash(); err != nil {
-		if !dev {
-			log.Fatalf("frontend build not found: %v (run `bun run build`)", err)
-		}
-	} else if hash != "" {
-		version = hash
-	}
-
-	inertiaManager := inertia.New(cfg.AppURL, templates.Root, version, templates.FS)
-
-	for name, helper := range viteManager.Helpers() {
-		inertiaManager.ShareFunc(name, helper)
-	}
-
-	if cfg.SSREnabled {
-		inertiaManager.EnableSsr(cfg.SSRURL)
-	}
-
 	return &AppBootstrap{
-		router:  chi.NewRouter(),
-		cfg:     cfg,
-		db:      db,
-		redis:   redisClient,
-		inertia: inertiaManager,
+		cfg:   cfg,
+		db:    db,
+		redis: redisClient,
 	}
 }
 
@@ -108,14 +73,6 @@ func (a *AppBootstrap) Run() {
 	c.Get("/health", func(w http.ResponseWriter, r *http.Request) {
 		w.Write([]byte("good"))
 	})
-
-	c.Get("/favicon.ico", func(w http.ResponseWriter, r *http.Request) {
-		http.Redirect(w, r, "/build/favicon.svg", http.StatusMovedPermanently)
-	})
-
-	c.Handle("/build/*", http.StripPrefix("/build/", http.FileServer(http.Dir("static/build"))))
-
-	c.Mount("/", a.CreateWebRouter())
 
 	addr := a.cfg.Port
 	if addr != "" && !strings.Contains(addr, ":") {

@@ -15,12 +15,6 @@ services:
         value: "false"
       - key: RUN_MIGRATIONS
         value: "true"
-      - key: SSR_ENABLED
-        value: "true"
-      - key: SSR_EMBEDDED
-        value: "true"
-      - key: SSR_URL
-        value: http://127.0.0.1:13714/render
       - key: DB_HOST
         fromDatabase:
           name: backend-go-db

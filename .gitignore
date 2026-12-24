@@ -2,9 +2,4 @@
 /tmp
 .env
 /target
-
-/node_modules
-/static/build
-/static/ssr
-/static/hot
 /bin

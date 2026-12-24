@@ -1,58 +1,48 @@
 # backend golang
 
-Go backend with chi, GORM/Postgres, GitHub OAuth, session auth, and an
-Inertia.js + React frontend built with Vite. The CLI can run the backend and
-frontend together, build both bundles, and start the SSR render server.
+Go REST API with chi, GORM (PostgreSQL or Turso/libSQL), optional Redis,
+GitHub OAuth, and session authentication.
 
 ## Prerequisites
 
 - Go 1.27+
-- [Bun](https://bun.sh) (frontend package manager)
 
 ## Setup
 
 ```sh
 cp .env.example .env
-bun install            # or: ./backend-go frontend install
+go mod download
+go run . migrate
+go run . serve
 ```
+
+The server listens on `APP_PORT` (default `3000`). Health check: `GET /health`.
 
 ## Commands
 
 | Command | Description |
 | --- | --- |
-| `./backend-go serve` | Start the HTTP server using the built frontend assets |
+| `./backend-go serve` | Start the HTTP API server |
 | `./backend-go serve --watch` (`-w`) | Rebuild/restart the server on Go changes |
-| `./backend-go serve --dev` | Serve assets from the Vite dev server |
-| `./backend-go dev` | Run the frontend dev server and backend watch server together |
-| `./backend-go dev --backend-only` | Only run the backend watch server |
-| `./backend-go dev --frontend-only` | Only run the Vite dev server |
-| `./backend-go frontend install` | Install frontend dependencies with Bun |
-| `./backend-go frontend dev` | Start the Vite dev server |
-| `./backend-go frontend build` | Build the client and SSR bundles |
-| `./backend-go frontend ssr` | Start the Inertia SSR render server |
-| `./backend-go build` | Build frontend bundles + backend binary |
-| `./backend-go build --skip-frontend` | Build the backend binary only |
+| `./backend-go build` | Build the backend binary (default `bin/backend-go`) |
 | `./backend-go build -o ./target/backend-go` | Custom binary output path |
 | `./backend-go migrate` | Run GORM migrations |
 
-`serve` always uses the built bundle in `static/build`; any stale `static/hot`
-file is removed on startup and the server exits early if the build is missing.
-Run `./backend-go build` (or `bun run build`) before `serve`.
+Or run directly with `go run . <command>`.
 
-During development, run `./backend-go dev`. It starts Vite and the backend with
-`serve --dev`, so assets are loaded from the Vite dev server (with HMR). The
-frontend runs on port `5173` and the backend on `APP_PORT` (default `3000`).
+## API endpoints
 
-## Build and run
-
-```sh
-./backend-go build                  # builds to bin/backend-go
-./bin/backend-go serve
-
-# custom output path
-./backend-go build -o ./target/backend-go
-./target/backend-go serve
-```
+| Method | Path | Description |
+| --- | --- | --- |
+| `GET` | `/health` | Health check |
+| `POST` | `/api/auth/register` | Register with `name`, `email`, `password` |
+| `POST` | `/api/auth/login` | Login with `email`, `password` |
+| `POST` | `/api/auth/logout` | Clear the session cookie |
+| `GET` | `/api/auth/logout` | Clear session, redirect to `FRONTEND_URL` if set, else JSON |
+| `GET` | `/api/auth/me` | Current user (requires session cookie) |
+| `GET` | `/api/auth/callback` | Current user (requires session cookie) |
+| `GET` | `/api/auth/oauth/github` | Start GitHub OAuth login |
+| `GET` | `/api/auth/oauth/github/callback` | GitHub OAuth callback |
 
 ## Database (PostgreSQL or Turso/libSQL)
 
@@ -85,34 +75,6 @@ When enabled, the app pings Redis at startup. If it is unreachable, the app logs
 a warning and keeps running, so Redis can be used as an optional cache. The
 client is available through `AppBootstrap.Redis()` (nil when disabled).
 
-## Server-side rendering (SSR)
-
-Build the client and SSR bundles first:
-
-```sh
-bun run build:all      # or: ./backend-go frontend build
-```
-
-Start the SSR render server (port `13714`) in a separate terminal:
-
-```sh
-bun run ssr            # or: ./backend-go frontend ssr
-```
-
-Then enable SSR for the Go server:
-
-```sh
-SSR_ENABLED=true ./bin/backend-go serve
-```
-
-`SSR_URL` defaults to `http://127.0.0.1:13714/render`. When SSR is enabled, the
-Go server renders pages through the Node/Bun SSR server and hydrates them in the
-browser. If the SSR server is unreachable, rendering fails; start it before the
-Go server.
-
-For a single container, set `SSR_EMBEDDED=true`: the Docker entrypoint starts
-the SSR server, waits until it is ready, then starts the Go server.
-
 ## Docker
 
 ```sh
@@ -120,15 +82,10 @@ cp .env.example .env
 docker compose up -d --build
 ```
 
-The multi-stage image builds the frontend with Bun and includes the client + SSR
-bundles. Compose runs three services by default:
+The image builds the Go binary only. Compose runs two services by default:
 
-- `app`: Go server on `http://localhost:3000`, built assets, migrations on boot.
-- `ssr`: Bun SSR render server, reachable internally at `http://ssr:13714/render`.
+- `app`: Go API on `http://localhost:3000`, migrations on boot.
 - `postgres`.
-
-`SSR_ENABLED=true` and `SSR_URL=http://ssr:13714/render` are set for the app in
-`docker-compose.yml`, so SSR is enabled by default.
 
 Redis is optional and not started by default. Enable it in `.env` and start the
 `redis` profile:
@@ -155,10 +112,7 @@ Postgres database in Singapore.
 
 Render notes:
 
-- `PORT` and `RENDER_EXTERNAL_URL` are detected automatically; no `.env` file is
-  needed.
-- `SSR_EMBEDDED=true` runs the SSR server inside the Docker web service, which is
-  free-plan friendly (no separate private service).
+- `PORT` is detected automatically; no `.env` file is needed.
 - `RUN_MIGRATIONS=true` runs migrations on container start because
   `preDeployCommand` requires a paid plan.
 - The database connection uses `DB_SSLMODE=require` and `fromDatabase` values.
@@ -172,21 +126,16 @@ Render notes:
 
 Copy `.env.example` to `.env` and adjust the values. GitHub OAuth login requires
 `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, and `GITHUB_REDIRECT_URL` to be set.
-Set `SSR_ENABLED=true` and `SSR_URL` to enable server-side rendering.
+Set `FRONTEND_URL` if `GET /api/auth/logout` should redirect to a frontend after
+clearing the session.
 
 ## Project layout
 
 ```text
-cmd/                  CLI commands (serve, dev, build, migrate, frontend)
-internal/app/         bootstrap, router, controllers, database
+cmd/                  CLI commands (serve, build, migrate)
+internal/app/         bootstrap, router, controllers, database, redis
 internal/auth/        sessions and OAuth providers
 internal/config/      environment configuration
-resources/js/         React entry points and pages
-resources/css/        application styles
-templates/            embedded Inertia root template
-static/build/         built client assets (generated)
-static/ssr/           built SSR bundle (generated)
-vite.config.ts        Vite client + SSR configuration
-docker-entrypoint.sh  Runs migrations and optional embedded SSR before the app
+docker-entrypoint.sh  Runs optional migrations before the app
 render.yaml           Render Blueprint (Docker web service + Postgres)
 ```

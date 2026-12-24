@@ -143,15 +143,7 @@ func (c *AuthController) LogoutGet(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	fmt.Fprint(w, `<!doctype html>
-<html lang="en">
-<head><meta charset="utf-8"><title>Logged out</title></head>
-<body style="font-family:sans-serif;text-align:center;margin-top:4rem">
-<h1>Logged out successfully</h1>
-<p>Your session has been cleared. You can close this tab.</p>
-</body>
-</html>`)
+	httpx.JSON(w, http.StatusOK, map[string]string{"message": "logout successful"})
 }
 
 func (c *AuthController) logout(w http.ResponseWriter, r *http.Request) error {
