@@ -2,17 +2,20 @@ package controller
 
 import (
 	"backend-go/internal/app/database"
+	"backend-go/internal/app/redis"
 	"backend-go/internal/auth"
 	"backend-go/internal/config"
 	"backend-go/internal/dto/login"
 	"backend-go/internal/dto/users"
 	"backend-go/internal/httpx"
 	"backend-go/internal/middleware"
+	"context"
 	"errors"
 	"fmt"
 	"log"
 	"net/http"
 	"strings"
+	"time"
 
 	"golang.org/x/crypto/bcrypt"
 	"gorm.io/gorm"
@@ -155,14 +158,28 @@ func (c *AuthController) logout(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (c *AuthController) MeGet(w http.ResponseWriter, r *http.Request) {
-	userID, ok := middleware.UserIDFromContext(r.Context())
+	ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
+	defer cancel()
+
+	rdb := redis.NewRedisClient()
+
+	userID, ok := middleware.UserIDFromContext(ctx)
 	if !ok {
 		httpx.Error(w, http.StatusUnauthorized, "unauthorized")
 		return
 	}
 
+	cacheKey := fmt.Sprintf("users:%v:me", userID)
+
 	var user database.User
-	if err := c.DB.WithContext(r.Context()).First(&user, userID).Error; err != nil {
+	user, err := redis.WithCache(ctx, rdb, cacheKey, 2*time.Minute, func() (database.User, error) {
+		var u database.User
+		if err := c.DB.WithContext(ctx).First(&u, userID).Error; err != nil {
+			return database.User{}, err
+		}
+		return u, nil
+	})
+	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			httpx.Error(w, http.StatusNotFound, "user not found")
 			return
