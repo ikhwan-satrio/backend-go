@@ -3,6 +3,8 @@ package app
 import (
 	"backend-go/internal/app/controller"
 	"backend-go/internal/app/database"
+	"backend-go/internal/app/httpapi"
+	"backend-go/internal/app/service"
 	"backend-go/internal/auth"
 	"backend-go/internal/auth/providers"
 	"backend-go/internal/middleware"
@@ -29,26 +31,29 @@ func (a *AppBootstrap) CreateRouter() chi.Router {
 
 	authController := &controller.AuthController{
 		AppConfig: cfg,
-		DB:        a.db,
-		Sessions:  sessions,
+		Service: &service.AuthService{
+			AppConfig: cfg,
+			DB:        a.db,
+			Sessions:  sessions,
+		},
 	}
 	oauthController := &controller.OAuthController{
 		AppConfig: cfg,
-		DB:        a.db,
 		Sessions:  sessions,
 		Providers: map[string]providers.OAuthProvider{
 			githubProvider.ProviderName(): githubProvider,
 		},
+		Service: &service.OAuthService{DB: a.db},
 	}
-	walletController := &controller.WalletController{DB: a.db}
-	categoryController := &controller.CategoryController{DB: a.db}
-	budgetController := &controller.BudgetController{DB: a.db}
-	recurringController := &controller.RecurringTransactionController{DB: a.db}
-	goalController := &controller.FinancialGoalController{DB: a.db}
-	organizationController := &controller.OrganizationController{DB: a.db}
-	memberController := &controller.MemberController{DB: a.db}
-	invitationController := &controller.InvitationController{DB: a.db}
-	transactionController := &controller.TransactionController{DB: a.db, AppConfig: cfg}
+	walletController := &controller.WalletController{Service: &service.WalletService{DB: a.db}}
+	categoryController := &controller.CategoryController{Service: &service.CategoryService{DB: a.db}}
+	budgetController := &controller.BudgetController{Service: &service.BudgetService{DB: a.db}}
+	recurringController := &controller.RecurringTransactionController{Service: &service.RecurringTransactionService{DB: a.db}}
+	goalController := &controller.FinancialGoalController{Service: &service.FinancialGoalService{DB: a.db}}
+	organizationController := &controller.OrganizationController{Service: &service.OrganizationService{DB: a.db}}
+	memberController := &controller.MemberController{Service: &service.MemberService{DB: a.db}}
+	invitationController := &controller.InvitationController{Service: &service.InvitationService{DB: a.db}}
+	transactionController := &controller.TransactionController{Service: &service.TransactionService{DB: a.db}}
 
 	r.Route("/auth", func(r chi.Router) {
 		r.Post("/register", authController.RegisterPost)
@@ -75,23 +80,23 @@ func (a *AppBootstrap) CreateRouter() chi.Router {
 	r.Group(func(r chi.Router) {
 		r.Use(middleware.RequireSession(a.db, cfg))
 
-		controller.RegisterUserCRUD[database.Wallet](
+		httpapi.RegisterUserCRUD[database.Wallet](
 			r, a.db, "wallets", "wallets", "wallet",
 			walletController.Create, walletController.Update,
 		)
-		controller.RegisterUserCRUD[database.Category](
+		httpapi.RegisterUserCRUD[database.Category](
 			r, a.db, "categories", "categories", "category",
 			categoryController.Create, categoryController.Update,
 		)
-		controller.RegisterUserCRUD[database.Budget](
+		httpapi.RegisterUserCRUD[database.Budget](
 			r, a.db, "budgets", "budgets", "budget",
 			budgetController.Create, budgetController.Update,
 		)
-		controller.RegisterUserCRUD[database.RecurringTransaction](
+		httpapi.RegisterUserCRUD[database.RecurringTransaction](
 			r, a.db, "recurring-transactions", "recurring_transactions", "recurring transaction",
 			recurringController.Create, recurringController.Update,
 		)
-		controller.RegisterUserCRUD[database.FinancialGoal](
+		httpapi.RegisterUserCRUD[database.FinancialGoal](
 			r, a.db, "financial-goals", "financial_goals", "financial goal",
 			goalController.Create, goalController.Update,
 		)

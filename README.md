@@ -3,6 +3,13 @@
 Go REST API with chi, GORM (PostgreSQL or Turso/libSQL), optional Redis,
 GitHub OAuth, and session authentication.
 
+## Branches
+
+Each branch has a different purpose:
+
+- `main` — starter template/base for new Go backend projects.
+- `rest` — the MyUanggwe API application implementation.
+
 ## Prerequisites
 
 - Go 1.27+

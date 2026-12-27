@@ -1,6 +1,6 @@
 //go:build cgo
 
-package controller
+package tests
 
 import (
 	"backend-go/internal/app/database"

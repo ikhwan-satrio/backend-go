@@ -1,99 +1,59 @@
 package controller
 
 import (
-	"backend-go/internal/app/database"
+	"backend-go/internal/app/httpapi"
+	"backend-go/internal/app/service"
 	"backend-go/internal/dto/wallet"
+	"backend-go/internal/httpx"
 	"net/http"
-	"strings"
 
-	"gorm.io/gorm"
+	"github.com/go-chi/chi/v5"
 )
 
 type WalletController struct {
-	DB *gorm.DB
+	Service *service.WalletService
 }
 
 func (c *WalletController) Create(w http.ResponseWriter, r *http.Request) {
-	userID, ok := requestUserID(w, r)
+	userID, ok := httpapi.RequestUserID(w, r)
 	if !ok {
 		return
 	}
 
 	var req wallet.WalletReq
-	if !decodeJSON(w, r, &req) {
+	if !httpapi.DecodeJSON(w, r, &req) {
 		return
 	}
 
-	name, err := requiredString(req.Name, "name")
+	item, err := c.Service.Create(r.Context(), userID, req)
 	if err != nil {
-		writeError(w, err, "create wallet")
+		httpapi.WriteError(w, err, "create wallet")
 		return
 	}
-	walletType := strings.TrimSpace(req.Type)
-	if walletType == "" {
-		walletType = "cash"
-	}
-	currency := strings.TrimSpace(req.Currency)
-	if currency == "" {
-		currency = "IDR"
-	}
-	organizationID, err := validateOrganizationAccess(r.Context(), c.DB, userID, req.OrganizationID)
-	if err != nil {
-		writeError(w, err, "create wallet")
-		return
-	}
-
-	item := &database.Wallet{
-		Name:           name,
-		Type:           walletType,
-		Balance:        req.Balance,
-		Currency:       currency,
-		OrganizationID: organizationID,
-		UserID:         userID,
-	}
-	createRecord(w, r, c.DB, item, "wallets", "wallet")
+	httpx.JSON(w, http.StatusCreated, map[string]any{
+		"message": "wallet created",
+		"wallets": item,
+	})
 }
 
 func (c *WalletController) Update(w http.ResponseWriter, r *http.Request) {
-	userID, ok := requestUserID(w, r)
+	userID, ok := httpapi.RequestUserID(w, r)
 	if !ok {
 		return
 	}
 
-	item, err := loadOwned[database.Wallet](r, c.DB, userID)
-	if err != nil {
-		writeError(w, err, "load wallet")
-		return
-	}
-
 	var req wallet.WalletReq
-	if !decodeJSON(w, r, &req) {
+	if !httpapi.DecodeJSON(w, r, &req) {
 		return
 	}
 
-	name, err := requiredString(req.Name, "name")
+	item, err := c.Service.Update(r.Context(), userID, chi.URLParam(r, "id"), req)
 	if err != nil {
-		writeError(w, err, "update wallet")
+		httpapi.WriteError(w, err, "update wallet")
 		return
 	}
-	walletType := strings.TrimSpace(req.Type)
-	if walletType == "" {
-		walletType = "cash"
-	}
-	currency := strings.TrimSpace(req.Currency)
-	if currency == "" {
-		currency = "IDR"
-	}
-	organizationID, err := validateOrganizationAccess(r.Context(), c.DB, userID, req.OrganizationID)
-	if err != nil {
-		writeError(w, err, "update wallet")
-		return
-	}
-
-	item.Name = name
-	item.Type = walletType
-	item.Balance = req.Balance
-	item.Currency = currency
-	item.OrganizationID = organizationID
-	updateRecord(w, r, c.DB, item, "wallets", "wallet")
+	httpx.JSON(w, http.StatusOK, map[string]any{
+		"message": "wallet updated",
+		"wallets": item,
+	})
 }
