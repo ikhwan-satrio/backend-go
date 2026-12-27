@@ -14,7 +14,7 @@ import (
 	"github.com/fsnotify/fsnotify"
 )
 
-func runWithWatch(ctx context.Context, rootDir string, childArgs []string) error {
+func runWithWatchPlain(ctx context.Context, rootDir string, childArgs []string) error {
 	watcher, err := fsnotify.NewWatcher()
 	if err != nil {
 		return err

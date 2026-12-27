@@ -9,7 +9,7 @@ type LoginResponse struct {
 }
 
 type User struct {
-	ID    uint   `json:"id"`
+	ID    string `json:"id"`
 	Name  string `json:"name"`
 	Email string `json:"email"`
 }

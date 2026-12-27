@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/google/uuid"
 	"gorm.io/gorm"
 )
 
@@ -63,15 +64,16 @@ type SessionService struct {
 	IsHTTPS    bool
 }
 
-func (s *SessionService) CreateSession(ctx context.Context, w http.ResponseWriter, userID uint) (*database.Session, error) {
+func (s *SessionService) CreateSession(ctx context.Context, w http.ResponseWriter, userID string) (*database.Session, error) {
 	rawToken, tokenHash, err := GenerateSessionToken()
 	if err != nil {
 		return nil, fmt.Errorf("failed to generate session token: %w", err)
 	}
 
 	sess := &database.Session{
+		ID:        uuid.NewString(),
 		UserID:    userID,
-		TokenHash: tokenHash,
+		Token:     tokenHash,
 		ExpiresAt: time.Now().Add(s.SessionTTL),
 	}
 	if err := s.DB.WithContext(ctx).Create(sess).Error; err != nil {
@@ -85,7 +87,7 @@ func (s *SessionService) CreateSession(ctx context.Context, w http.ResponseWrite
 func (s *SessionService) DeleteSession(ctx context.Context, w http.ResponseWriter, rawToken string) error {
 	if rawToken != "" {
 		tokenHash := HashSessionToken(rawToken)
-		if err := s.DB.WithContext(ctx).Where("token_hash = ?", tokenHash).Delete(&database.Session{}).Error; err != nil {
+		if err := s.DB.WithContext(ctx).Where("token = ?", tokenHash).Delete(&database.Session{}).Error; err != nil {
 			return fmt.Errorf("failed to delete session: %w", err)
 		}
 	}

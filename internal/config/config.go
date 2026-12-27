@@ -1,8 +1,8 @@
 package config
 
 import (
+	"backend-go/internal/logging"
 	"fmt"
-	"log"
 	"os"
 	"strconv"
 	"strings"
@@ -33,7 +33,7 @@ type AppConfig struct {
 func UseApp() AppConfig {
 	// Load .env file if present (in Docker/production there is usually no .env file, OS env is used)
 	if err := godotenv.Load(); err != nil {
-		log.Println(".env file not found, using system environment variables")
+		logging.App.Warnf(".env file not found, using system environment variables")
 	}
 
 	dbHost := getEnv("DB_HOST", "localhost")
@@ -104,7 +104,7 @@ func getEnvBool(key string, fallback bool) bool {
 
 	val, err := strconv.ParseBool(raw)
 	if err != nil {
-		log.Printf("invalid value for %s=%q, using default %t", key, raw, fallback)
+		logging.App.Warnf("invalid value for %s=%q, using default %t", key, raw, fallback)
 		return fallback
 	}
 	return val

@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/google/uuid"
 	"gorm.io/gorm"
 )
 
@@ -120,16 +121,22 @@ func (h *OAuthController) upsertUserAndAccount(ctx context.Context, prof *provid
 
 	err := h.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var account database.Account
-		err := tx.Where("provider = ? AND provider_account_id = ?", prof.Provider, prof.ProviderAccountID).First(&account).Error
+		err := tx.Where("provider_id = ? AND account_id = ?", prof.Provider, prof.ProviderAccountID).First(&account).Error
 		switch {
 		case err == nil:
 			if prof.AccessToken != "" {
-				account.AccessToken = prof.AccessToken
-				if err := tx.Save(&account).Error; err != nil {
-					return err
-				}
+				account.AccessToken = &prof.AccessToken
 			}
-			return tx.First(&user, account.UserID).Error
+			if prof.RefreshToken != "" {
+				account.RefreshToken = &prof.RefreshToken
+			}
+			if prof.ExpiresAt != nil {
+				account.AccessTokenExpiresAt = prof.ExpiresAt
+			}
+			if err := tx.Save(&account).Error; err != nil {
+				return err
+			}
+			return tx.Where("id = ?", account.UserID).First(&user).Error
 		case !errors.Is(err, gorm.ErrRecordNotFound):
 			return err
 		}
@@ -143,17 +150,22 @@ func (h *OAuthController) upsertUserAndAccount(ctx context.Context, prof *provid
 		switch {
 		case err == nil:
 			user = existing
-			if user.AvatarURL == "" && prof.AvatarURL != "" {
-				user.AvatarURL = prof.AvatarURL
+			if (user.Image == nil || *user.Image == "") && prof.AvatarURL != "" {
+				image := prof.AvatarURL
+				user.Image = &image
 				if err := tx.Save(&user).Error; err != nil {
 					return err
 				}
 			}
 		case errors.Is(err, gorm.ErrRecordNotFound):
 			user = database.User{
-				Name:      prof.Name,
-				Email:     prof.Email,
-				AvatarURL: prof.AvatarURL,
+				ID:    uuid.NewString(),
+				Name:  prof.Name,
+				Email: prof.Email,
+			}
+			if prof.AvatarURL != "" {
+				image := prof.AvatarURL
+				user.Image = &image
 			}
 			if err := tx.Create(&user).Error; err != nil {
 				return err
@@ -163,12 +175,17 @@ func (h *OAuthController) upsertUserAndAccount(ctx context.Context, prof *provid
 		}
 
 		account = database.Account{
-			UserID:            user.ID,
-			Provider:          prof.Provider,
-			ProviderAccountID: prof.ProviderAccountID,
-			AccessToken:       prof.AccessToken,
-			RefreshToken:      prof.RefreshToken,
-			ExpiresAt:         prof.ExpiresAt,
+			ID:                   uuid.NewString(),
+			UserID:               user.ID,
+			ProviderID:           prof.Provider,
+			AccountID:            prof.ProviderAccountID,
+			AccessTokenExpiresAt: prof.ExpiresAt,
+		}
+		if prof.AccessToken != "" {
+			account.AccessToken = &prof.AccessToken
+		}
+		if prof.RefreshToken != "" {
+			account.RefreshToken = &prof.RefreshToken
 		}
 		return tx.Create(&account).Error
 	})

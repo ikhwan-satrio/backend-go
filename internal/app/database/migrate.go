@@ -13,7 +13,17 @@ func Migrate(db *gorm.DB) error {
 
 	return db.AutoMigrate(
 		&User{},
-		&Account{},
 		&Session{},
+		&Account{},
+		&Verification{},
+		&Organization{},
+		&Member{},
+		&Invitation{},
+		&Wallet{},
+		&Category{},
+		&Transaction{},
+		&Budget{},
+		&RecurringTransaction{},
+		&FinancialGoal{},
 	)
 }

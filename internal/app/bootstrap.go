@@ -4,14 +4,15 @@ import (
 	"backend-go/internal/app/database"
 	rediscache "backend-go/internal/app/redis"
 	"backend-go/internal/config"
+	"backend-go/internal/logging"
+	appmiddleware "backend-go/internal/middleware"
 	"context"
-	"log"
 	"net/http"
 	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
-	"github.com/go-chi/chi/v5/middleware"
+	chimiddleware "github.com/go-chi/chi/v5/middleware"
 	goredis "github.com/redis/go-redis/v9"
 	"gorm.io/gorm"
 )
@@ -27,9 +28,9 @@ func NewAppBootstrap() *AppBootstrap {
 
 	db, err := database.InitDB(cfg)
 	if err != nil {
-		log.Fatalf("failed to connect to database: %v", err)
+		logging.App.Fatalf("failed to connect to database: %v", err)
 	}
-	log.Printf("Using database driver: %s", cfg.DBDriver)
+	logging.App.Infof("Using database driver: %s", cfg.DBDriver)
 
 	redisClient := initRedis(cfg)
 
@@ -46,7 +47,7 @@ func (a *AppBootstrap) Redis() *goredis.Client {
 
 func initRedis(cfg config.AppConfig) *goredis.Client {
 	if !cfg.RedisEnabled {
-		log.Println("Redis disabled")
+		logging.Redis.Infof("disabled")
 		return nil
 	}
 
@@ -55,18 +56,18 @@ func initRedis(cfg config.AppConfig) *goredis.Client {
 	defer cancel()
 
 	if err := client.Ping(ctx).Err(); err != nil {
-		log.Printf("Redis enabled but unavailable at %s: %v", client.Options().Addr, err)
+		logging.Redis.Warnf("enabled but unavailable at %s: %v", client.Options().Addr, err)
 		return client
 	}
 
-	log.Printf("Redis connected at %s", client.Options().Addr)
+	logging.Redis.Successf("connected at %s", client.Options().Addr)
 	return client
 }
 
 func (a *AppBootstrap) Run() {
 	c := chi.NewRouter()
-	c.Use(middleware.Logger)
-	c.Use(middleware.Recoverer)
+	c.Use(appmiddleware.RequestLogger())
+	c.Use(chimiddleware.Recoverer)
 
 	c.Mount("/api", a.CreateRouter())
 
@@ -87,6 +88,6 @@ func (a *AppBootstrap) Run() {
 		MaxHeaderBytes: 1 << 20,
 	}
 
-	log.Printf("Starting server on %s", addr)
-	log.Fatal(s.ListenAndServe())
+	logging.App.Infof("Starting server on %s", addr)
+	logging.App.Fatalf("%v", s.ListenAndServe())
 }

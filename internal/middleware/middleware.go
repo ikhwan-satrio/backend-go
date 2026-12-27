@@ -16,8 +16,8 @@ type contextKey string
 
 const userIDContextKey contextKey = "user_id"
 
-func UserIDFromContext(ctx context.Context) (uint, bool) {
-	id, ok := ctx.Value(userIDContextKey).(uint)
+func UserIDFromContext(ctx context.Context) (string, bool) {
+	id, ok := ctx.Value(userIDContextKey).(string)
 	return id, ok
 }
 
@@ -34,7 +34,7 @@ func RequireSession(db *gorm.DB, cfg config.AppConfig) func(http.Handler) http.H
 
 			var sess database.Session
 			err = db.WithContext(r.Context()).
-				Where("token_hash = ? AND expires_at > ?", tokenHash, time.Now()).
+				Where("token = ? AND expires_at > ?", tokenHash, time.Now()).
 				First(&sess).Error
 			if err != nil {
 				httpx.Error(w, http.StatusUnauthorized, "invalid or expired session")

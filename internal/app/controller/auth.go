@@ -8,18 +8,21 @@ import (
 	"backend-go/internal/dto/login"
 	"backend-go/internal/dto/users"
 	"backend-go/internal/httpx"
+	"backend-go/internal/logging"
 	"backend-go/internal/middleware"
 	"context"
 	"errors"
 	"fmt"
-	"log"
 	"net/http"
 	"strings"
 	"time"
 
+	"github.com/google/uuid"
 	"golang.org/x/crypto/bcrypt"
 	"gorm.io/gorm"
 )
+
+const credentialProviderID = "credential"
 
 type AuthController struct {
 	AppConfig config.AppConfig
@@ -34,38 +37,52 @@ func (c *AuthController) RegisterPost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if req.Name == "" || req.Email == "" || req.Password == "" {
+	email := strings.TrimSpace(strings.ToLower(req.Email))
+	if req.Name == "" || email == "" || req.Password == "" {
 		httpx.Error(w, http.StatusBadRequest, "name, email and password are required")
 		return
 	}
 
 	ctx := r.Context()
 
-	_, err := gorm.G[database.User](c.DB).Where("email = ?", req.Email).First(ctx)
+	_, err := gorm.G[database.User](c.DB).Where("email = ?", email).First(ctx)
 	if err == nil {
-		httpx.Error(w, http.StatusConflict, fmt.Sprintf("email %s is already registered", req.Email))
+		httpx.Error(w, http.StatusConflict, fmt.Sprintf("email %s is already registered", email))
 		return
 	}
 	if !errors.Is(err, gorm.ErrRecordNotFound) {
-		log.Printf("query user by email error: %v", err)
+		logging.Auth.Errorf("query user by email error: %v", err)
 		httpx.Error(w, http.StatusInternalServerError, "failed to check email")
 		return
 	}
 
 	hashedPw, err := bcrypt.GenerateFromPassword([]byte(req.Password), c.AppConfig.PasswordCost)
 	if err != nil {
-		log.Printf("hash password error: %v", err)
+		logging.Auth.Errorf("hash password error: %v", err)
 		httpx.Error(w, http.StatusInternalServerError, "failed to create user")
 		return
 	}
 
 	newUsr := &database.User{
-		Name:     req.Name,
-		Email:    req.Email,
-		Password: string(hashedPw),
+		ID:    uuid.NewString(),
+		Name:  req.Name,
+		Email: email,
 	}
 
-	if err := gorm.G[database.User](c.DB).Create(ctx, newUsr); err != nil {
+	err = c.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := tx.Create(newUsr).Error; err != nil {
+			return err
+		}
+		pw := string(hashedPw)
+		return tx.Create(&database.Account{
+			ID:         uuid.NewString(),
+			UserID:     newUsr.ID,
+			AccountID:  newUsr.ID,
+			ProviderID: credentialProviderID,
+			Password:   &pw,
+		}).Error
+	})
+	if err != nil {
 		httpx.Error(w, http.StatusBadRequest, fmt.Sprintf("error: %s", err.Error()))
 		return
 	}
@@ -96,19 +113,31 @@ func (c *AuthController) LoginPost(w http.ResponseWriter, r *http.Request) {
 			httpx.Error(w, http.StatusUnauthorized, "invalid email or password")
 			return
 		}
-		log.Printf("login query user error: %v", err)
+		logging.Auth.Errorf("login query user error: %v", err)
 		httpx.Error(w, http.StatusInternalServerError, "failed to process login")
 		return
 	}
 
-	if err := bcrypt.CompareHashAndPassword([]byte(user.Password), []byte(req.Password)); err != nil {
+	var account database.Account
+	if err := c.DB.WithContext(ctx).
+		Where("user_id = ? AND provider_id = ?", user.ID, credentialProviderID).
+		First(&account).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			httpx.Error(w, http.StatusUnauthorized, "invalid email or password")
+			return
+		}
+		logging.Auth.Errorf("login query account error: %v", err)
+		httpx.Error(w, http.StatusInternalServerError, "failed to process login")
+		return
+	}
+	if account.Password == nil || bcrypt.CompareHashAndPassword([]byte(*account.Password), []byte(req.Password)) != nil {
 		httpx.Error(w, http.StatusUnauthorized, "invalid email or password")
 		return
 	}
 
 	sess, err := c.Sessions.CreateSession(ctx, w, user.ID)
 	if err != nil {
-		log.Printf("create session error: %v", err)
+		logging.Auth.Errorf("create session error: %v", err)
 		httpx.Error(w, http.StatusInternalServerError, "failed to create session")
 		return
 	}
@@ -126,7 +155,7 @@ func (c *AuthController) LoginPost(w http.ResponseWriter, r *http.Request) {
 
 func (c *AuthController) LogoutPost(w http.ResponseWriter, r *http.Request) {
 	if err := c.logout(w, r); err != nil {
-		log.Printf("logout error: %v", err)
+		logging.Auth.Errorf("logout error: %v", err)
 		httpx.Error(w, http.StatusInternalServerError, "failed to logout")
 		return
 	}
@@ -136,7 +165,7 @@ func (c *AuthController) LogoutPost(w http.ResponseWriter, r *http.Request) {
 
 func (c *AuthController) LogoutGet(w http.ResponseWriter, r *http.Request) {
 	if err := c.logout(w, r); err != nil {
-		log.Printf("logout error: %v", err)
+		logging.Auth.Errorf("logout error: %v", err)
 		http.Error(w, "failed to logout", http.StatusInternalServerError)
 		return
 	}
@@ -161,30 +190,35 @@ func (c *AuthController) MeGet(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
 	defer cancel()
 
-	rdb := redis.NewRedisClient()
-
 	userID, ok := middleware.UserIDFromContext(ctx)
 	if !ok {
 		httpx.Error(w, http.StatusUnauthorized, "unauthorized")
 		return
 	}
 
-	cacheKey := fmt.Sprintf("users:%v:me", userID)
-
-	var user database.User
-	user, err := redis.WithCache(ctx, rdb, cacheKey, 2*time.Minute, func() (database.User, error) {
+	loadUser := func() (database.User, error) {
 		var u database.User
-		if err := c.DB.WithContext(ctx).First(&u, userID).Error; err != nil {
+		if err := c.DB.WithContext(ctx).Where("id = ?", userID).First(&u).Error; err != nil {
 			return database.User{}, err
 		}
 		return u, nil
-	})
+	}
+
+	var user database.User
+	var err error
+	if c.AppConfig.RedisEnabled {
+		rdb := redis.NewRedisClient()
+		cacheKey := fmt.Sprintf("users:%v:me", userID)
+		user, err = redis.WithCache(ctx, rdb, cacheKey, 2*time.Minute, loadUser)
+	} else {
+		user, err = loadUser()
+	}
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			httpx.Error(w, http.StatusNotFound, "user not found")
 			return
 		}
-		log.Printf("get user error: %v", err)
+		logging.Auth.Errorf("get user error: %v", err)
 		httpx.Error(w, http.StatusInternalServerError, "failed to get user")
 		return
 	}

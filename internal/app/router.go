@@ -2,6 +2,7 @@ package app
 
 import (
 	"backend-go/internal/app/controller"
+	"backend-go/internal/app/database"
 	"backend-go/internal/auth"
 	"backend-go/internal/auth/providers"
 	"backend-go/internal/middleware"
@@ -39,6 +40,15 @@ func (a *AppBootstrap) CreateRouter() chi.Router {
 			githubProvider.ProviderName(): githubProvider,
 		},
 	}
+	walletController := &controller.WalletController{DB: a.db}
+	categoryController := &controller.CategoryController{DB: a.db}
+	budgetController := &controller.BudgetController{DB: a.db}
+	recurringController := &controller.RecurringTransactionController{DB: a.db}
+	goalController := &controller.FinancialGoalController{DB: a.db}
+	organizationController := &controller.OrganizationController{DB: a.db}
+	memberController := &controller.MemberController{DB: a.db}
+	invitationController := &controller.InvitationController{DB: a.db}
+	transactionController := &controller.TransactionController{DB: a.db, AppConfig: cfg}
 
 	r.Route("/auth", func(r chi.Router) {
 		r.Post("/register", authController.RegisterPost)
@@ -53,6 +63,61 @@ func (a *AppBootstrap) CreateRouter() chi.Router {
 			r.Use(middleware.RequireSession(a.db, cfg))
 			r.Get("/me", authController.MeGet)
 			r.Get("/callback", authController.MeGet)
+		})
+	})
+
+	r.Route("/tr", func(r chi.Router) {
+		r.Use(middleware.RequireSession(a.db, cfg))
+		r.Get("/list", transactionController.Get)
+		r.Post("/create", transactionController.Create)
+	})
+
+	r.Group(func(r chi.Router) {
+		r.Use(middleware.RequireSession(a.db, cfg))
+
+		controller.RegisterUserCRUD[database.Wallet](
+			r, a.db, "wallets", "wallets", "wallet",
+			walletController.Create, walletController.Update,
+		)
+		controller.RegisterUserCRUD[database.Category](
+			r, a.db, "categories", "categories", "category",
+			categoryController.Create, categoryController.Update,
+		)
+		controller.RegisterUserCRUD[database.Budget](
+			r, a.db, "budgets", "budgets", "budget",
+			budgetController.Create, budgetController.Update,
+		)
+		controller.RegisterUserCRUD[database.RecurringTransaction](
+			r, a.db, "recurring-transactions", "recurring_transactions", "recurring transaction",
+			recurringController.Create, recurringController.Update,
+		)
+		controller.RegisterUserCRUD[database.FinancialGoal](
+			r, a.db, "financial-goals", "financial_goals", "financial goal",
+			goalController.Create, goalController.Update,
+		)
+
+		r.Route("/organizations", func(r chi.Router) {
+			r.Get("/", organizationController.List)
+			r.Post("/", organizationController.Create)
+			r.Get("/{id}", organizationController.Get)
+			r.Put("/{id}", organizationController.Update)
+			r.Delete("/{id}", organizationController.Delete)
+		})
+
+		r.Route("/members", func(r chi.Router) {
+			r.Get("/", memberController.List)
+			r.Post("/", memberController.Create)
+			r.Get("/{id}", memberController.Get)
+			r.Put("/{id}", memberController.Update)
+			r.Delete("/{id}", memberController.Delete)
+		})
+
+		r.Route("/invitations", func(r chi.Router) {
+			r.Get("/", invitationController.List)
+			r.Post("/", invitationController.Create)
+			r.Get("/{id}", invitationController.Get)
+			r.Put("/{id}", invitationController.Update)
+			r.Delete("/{id}", invitationController.Delete)
 		})
 	})
 

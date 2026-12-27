@@ -1,13 +1,14 @@
 package redis
 
 import (
+	"backend-go/internal/logging"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"log"
 	"os"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/redis/go-redis/v9"
@@ -39,13 +40,16 @@ func GetEnv(key, fallback string) string {
 }
 
 func logOp(op, target, status string, start time.Time, err error) {
-	dur := time.Since(start)
-	ts := time.Now().Format("2006/01/02 15:04:05")
+	dur := time.Since(start).Round(time.Microsecond)
 	if err != nil {
-		log.Printf("[REDIS] %s \"%s %s\" - %s (%v) in %s", ts, op, target, status, err, dur)
+		logging.Redis.Errorf("✗ %s %q %s in %s: %v", op, target, status, dur, err)
 		return
 	}
-	log.Printf("[REDIS] %s \"%s %s\" - %s in %s", ts, op, target, status, dur)
+	if strings.Contains(status, "MISS") {
+		logging.Redis.Warnf("! %s %q %s in %s", op, target, status, dur)
+		return
+	}
+	logging.Redis.Successf("✓ %s %q %s in %s", op, target, status, dur)
 }
 
 func Set[T any](ctx context.Context, rdb *redis.Client, key string, val T, ttl time.Duration) error {
@@ -212,11 +216,10 @@ func WithCache[T any](ctx context.Context, rdb *redis.Client, key string, ttl ti
 			return result, nil
 		}
 		logOp("CACHE", key, "UNMARSHAL_ERR", start, err)
-	} else if !errors.Is(err, redis.Nil) {
-		logOp("CACHE", key, "ERR", start, err)
-		return zero, fmt.Errorf("Failed reading cache: %w", err)
-	} else {
+	} else if errors.Is(err, redis.Nil) {
 		logOp("CACHE", key, "MISS", start, nil)
+	} else {
+		logOp("CACHE", key, "ERR", start, err)
 	}
 
 	val, err := callback()

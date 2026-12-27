@@ -44,6 +44,30 @@ Or run directly with `go run . <command>`.
 | `GET` | `/api/auth/oauth/github` | Start GitHub OAuth login |
 | `GET` | `/api/auth/oauth/github/callback` | GitHub OAuth callback |
 
+### Protected CRUD endpoints
+
+All endpoints below require a valid session cookie.
+
+| Method | Path | Description |
+| --- | --- | --- |
+| `GET`, `POST` | `/api/wallets` | List or create wallets |
+| `GET`, `PUT`, `DELETE` | `/api/wallets/{id}` | Get, update, or delete a wallet |
+| `GET`, `POST` | `/api/categories` | List or create categories |
+| `GET`, `PUT`, `DELETE` | `/api/categories/{id}` | Get, update, or delete a category |
+| `GET`, `POST` | `/api/budgets` | List or create budgets |
+| `GET`, `PUT`, `DELETE` | `/api/budgets/{id}` | Get, update, or delete a budget |
+| `GET`, `POST` | `/api/recurring-transactions` | List or create recurring transactions |
+| `GET`, `PUT`, `DELETE` | `/api/recurring-transactions/{id}` | Get, update, or delete a recurring transaction |
+| `GET`, `POST` | `/api/financial-goals` | List or create financial goals |
+| `GET`, `PUT`, `DELETE` | `/api/financial-goals/{id}` | Get, update, or delete a financial goal |
+| `GET`, `POST` | `/api/organizations` | List or create organizations |
+| `GET`, `PUT`, `DELETE` | `/api/organizations/{id}` | Get, update, or delete an organization |
+| `GET`, `POST` | `/api/members` | List or create organization members |
+| `GET`, `PUT`, `DELETE` | `/api/members/{id}` | Get, update, or delete an organization member |
+| `GET`, `POST` | `/api/invitations` | List or create invitations |
+| `GET`, `PUT`, `DELETE` | `/api/invitations/{id}` | Get, update, or delete an invitation |
+| `GET` | `/api/tr/list` | List transactions |
+
 ## Database (PostgreSQL or Turso/libSQL)
 
 PostgreSQL is the default. To use a remote Turso/libSQL database instead:
@@ -58,6 +82,8 @@ Create a token with `turso db tokens create <database>`. Migrations use the same
 commands (`./backend-go migrate` or `RUN_MIGRATIONS=true` in Docker). The Turso
 driver is pure Go, so `CGO_ENABLED=0` builds and the Docker image work unchanged.
 PostgreSQL variables are ignored when `DB_DRIVER=turso`.
+
+See [docs/database.md](docs/database.md) for the full database guide (configuration, migrations, schema, relations, and query logging).
 
 ## Redis (optional)
 
